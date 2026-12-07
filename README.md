@@ -115,10 +115,10 @@ flowchart LR
 
 | Repo | Purpose | Trunk branch | Status |
 | --- | --- | --- | --- |
-| [runeops/kitguide](https://github.com/runeops/kitguide) | Front door, shared contracts, shared CI, design reference (`design/`), release index | `main` | Private |
-| [runeops/kitguide-app](https://github.com/runeops/kitguide-app) | Windows addon manager | `build/windows-first` | Private |
-| [runeops/kitguide-data](https://github.com/runeops/kitguide-data) | Data layer | `build/integration` | Private |
-| [runeops/kitguide-hub](https://github.com/runeops/kitguide-hub) | Guild hub and Discord bot | `build/integration` | Private |
+| [runeops/kitguide](https://github.com/runeops/kitguide) | Front door, shared contracts, shared CI, design reference (`design/`), release index | `main` | Public |
+| [runeops/kitguide-app](https://github.com/runeops/kitguide-app) | Windows addon manager | `build/windows-first` | Public |
+| [runeops/kitguide-data](https://github.com/runeops/kitguide-data) | Data layer | `build/integration` | Public |
+| [runeops/kitguide-hub](https://github.com/runeops/kitguide-hub) | Guild hub and Discord bot | `build/integration` | Public |
 
 ## Design reference
 
