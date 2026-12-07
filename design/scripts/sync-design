@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Vendor Kitguide design files into a consumer repo and write its lock. Standard library only.
+
+Run from the front-door repo, pointing at a consumer checkout:
+  python3 design/scripts/sync-design --to ../kitguide-app --css-dir tools/desktop/src
+
+What it does:
+  - copies design/dist-tokens/tokens.css (and the checker) into <consumer>/design/vendor/
+    (add --lua / --discord / --json for the other outputs)
+  - writes <consumer>/design.lock.json: source, front-door commit SHA, per-file sha256
+  - writes <consumer>/design/vendor/.gitattributes so line endings stay LF
+  - with --css-dir, also copies tokens.css there (the file the app already imports as ./tokens.css)
+    and pins that copy too. The front-door checkout must be clean and committed.
+"""
+import argparse
+import hashlib
+import posixpath
+import re
+import json
+import subprocess
+import sys
+from pathlib import Path, PurePosixPath
+
+ROOT = Path(__file__).resolve().parent.parent
+REPO = ROOT.parent
+
+
+def sha256_norm(p):
+    return hashlib.sha256(Path(p).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--to", required=True, help="consumer repo root")
+    ap.add_argument("--css-dir", help="extra dir (relative to consumer) to receive tokens.css, e.g. tools/desktop/src")
+    ap.add_argument("--lua", action="store_true")
+    ap.add_argument("--discord", action="store_true")
+    ap.add_argument("--json", action="store_true", help="also vendor tokens.json")
+    ap.add_argument("--source", default="runeops/kitguide")
+    a = ap.parse_args()
+
+    dest = Path(a.to).resolve()
+    if not (dest / ".git").exists():
+        print("error: --to is not a git repo root", file=sys.stderr)
+        return 2
+    if subprocess.run([sys.executable, str(ROOT / "scripts" / "build-tokens"), "--check"]).returncode != 0:
+        return 2
+    dirty = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "--", "design"], capture_output=True, text=True).stdout.strip()
+    if dirty:
+        print("error: front door has uncommitted design/ changes; commit first so the pinned SHA is real", file=sys.stderr)
+        return 2
+    ref = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+
+    plan = [("design/dist-tokens/tokens.css", "design/vendor/tokens.css"),
+            ("design/scripts/check-consumer", "design/vendor/check-consumer")]
+    if a.lua:
+        plan.append(("design/dist-tokens/kitguide-colors.lua", "design/vendor/kitguide-colors.lua"))
+    if a.discord:
+        plan.append(("design/dist-tokens/discord-embed-colors.json", "design/vendor/discord-embed-colors.json"))
+    if a.json:
+        plan.append(("design/tokens.json", "design/vendor/tokens.json"))
+    if a.css_dir:
+        raw = a.css_dir.replace("\\", "/")
+        if raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
+            print("error: --css-dir must be relative to the consumer repo", file=sys.stderr)
+            return 2
+        css_dir = posixpath.normpath(raw).strip("/")
+        plan.append(("design/dist-tokens/tokens.css", f"{css_dir}/tokens.css"))
+    plan = [(src, posixpath.normpath(rel)) for src, rel in plan]
+
+    def confined(rel):
+        target = (dest / rel).resolve()
+        return dest in target.parents and ".git" not in target.relative_to(dest).parts
+
+    # Validate everything before the first write: every output path, the metadata files, and the old lock.
+    outputs = [rel for _, rel in plan] + ["design/vendor/.gitattributes", "design.lock.json"]
+    for rel in outputs:
+        if not confined(rel):
+            print(f"error: refusing to write outside the consumer repo: {rel}", file=sys.stderr)
+            return 2
+    # No planned output, and no directory on the way to it, may be a symlink (writes would follow it, even inside the repo).
+    for rel in outputs:
+        cur = dest
+        for part in PurePosixPath(rel).parts:
+            cur = cur / part
+            if cur.is_symlink():
+                print(f"error: {cur.relative_to(dest).as_posix()} is a symlink; refusing to write through it", file=sys.stderr)
+                return 2
+    # Planned outputs must not collide: no output may be an ancestor directory of another.
+    for rel in outputs:
+        for other in outputs:
+            if other != rel and other.startswith(rel + "/"):
+                print(f"error: {rel} is both a file and a parent directory of {other}", file=sys.stderr)
+                return 2
+    # Type conflicts: a planned file where a directory exists, or a directory where a file exists.
+    for rel in outputs:
+        p = dest / rel
+        if p.is_dir():
+            print(f"error: {rel} is a directory", file=sys.stderr)
+            return 2
+        for parent in list(PurePosixPath(rel).parents)[:-1]:
+            if (dest / parent).exists() and not (dest / parent).is_dir():
+                print(f"error: {parent} exists and is not a directory (needed for {rel})", file=sys.stderr)
+                return 2
+    lockp = dest / "design.lock.json"
+    old = json.loads(lockp.read_text(encoding="utf-8")) if lockp.exists() else {}
+    planned = {rel for _, rel in plan}
+    dropped = sorted(posixpath.normpath(k.replace("\\", "/")) for k in old.get("files", {}) if posixpath.normpath(k.replace("\\", "/")) not in planned)
+    if dropped:
+        print("error: the existing design.lock.json pins files this run would drop: " + ", ".join(dropped), file=sys.stderr)
+        print("Pass the same options again (--lua, --discord, --json, --css-dir) or remove those entries and files by hand first.", file=sys.stderr)
+        return 2
+
+    (dest / "design" / "vendor").mkdir(parents=True, exist_ok=True)
+    (dest / "design/vendor/.gitattributes").write_text("* text eol=lf\n", encoding="utf-8")
+    files = {}
+    for src, rel in plan:
+        out = dest / rel
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes((REPO / src).read_bytes().replace(b"\r\n", b"\n"))
+        files[rel] = {"from": src, "sha256": sha256_norm(REPO / src)}
+    lock = {"source": a.source, "ref": ref, "files": files, "hexIgnore": old.get("hexIgnore", [])}
+    lockp.write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
+    print(f"vendored {len(files)} files into {dest}, pinned to {ref[:12]}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

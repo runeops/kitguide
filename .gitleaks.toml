@@ -1,0 +1,11 @@
+# Extend the default rules. The only exception is generated sha256 hash files, which
+# look like API keys to entropy rules but are public file digests.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated sha256 digests in design hash files"
+paths = [
+  '''^design/dist-tokens/MANIFEST\.json$''',
+  '''^design/dist-tokens/self-lock\.json$''',
+]
