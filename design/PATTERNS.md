@@ -16,7 +16,7 @@ Screenshots: none yet. Each pattern has a placeholder path under `design/pattern
 | Counters | NumberFlow **only for Coach counters**. |
 | Skipped | Vaul, Magic UI, Aceternity, 21st.dev, RareUI/ShitUI, Radix Themes. Revisit only with a written reason. |
 
-A shared `@kitguide/ui` package waits until the Hub web page starts. Until then patterns are documented here and implemented per repo.
+A shared `@kitguide/ui` package waits until a second consumer exists (KITGUIDE §4.1). D-029 rules out a Hub web page, dashboard or browser view; the Hub's only markup (the consent/privacy notice and the OAuth callback) uses the same tokens and fonts. Until a second consumer exists, patterns are documented here and implemented per repo.
 
 ## Approval card
 

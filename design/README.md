@@ -47,7 +47,7 @@ Consumers never edit design files. They vendor a pinned copy and CI proves it ha
          runs-on: windows-latest   # app only; default is ubuntu-latest
    ```
 
-   Replace `<front-door-sha>` with a commit SHA of `runeops/kitguide`. The front door is private, so its Settings > Actions > General > Access must allow repositories in the organization to use its workflows. That is a one-time setting for Nathan.
+   Replace `<front-door-sha>` with a commit SHA of `runeops/kitguide`. The front door is public, so any repository can call its workflows; no Actions access setting is needed.
 3. Optional hardening: pass a read-only token for `runeops/kitguide` as the `front_door_token` secret. The check then also confirms the pinned hashes match the real front-door files at the locked SHA.
 4. Run the same check locally: `python3 design/vendor/check-consumer --base origin/<trunk>`.
 
