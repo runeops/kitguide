@@ -38,7 +38,7 @@ End result: you know what will change before it changes, you can undo it, and yo
 
 [runeops/kitguide-data](https://github.com/runeops/kitguide-data) — the shared data layer.
 
-- One SavedVariables parser, Blizzard API extraction, snapshots, companion `latest.json`, and shared contracts under `contract/` (exchange formats in `contract/v1/`; the current daily-snapshot contract is v4).
+- One SavedVariables parser, Blizzard API extraction, snapshots, companion `latest.json`, and shared contracts under `contract/` (exchange formats in `contract/v1/`; the current daily-snapshot contract is v6, with v5, v4 and v3 read as history).
 - The App bundles that same pinned parser. No module ships a second implementation.
 
 End result: every other module is fed by the same fields. The rule is that values carry source and age, and unknown is never shown as 0.
