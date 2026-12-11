@@ -46,6 +46,8 @@ Example: `Next: Update Plater and Details. Both are behind the Raid core. (Your 
 
 Banner, not toast. Three parts, in this order: what happened, what it affects, what to do.
 
+> **Exception: guild sharing read error.** When Kitguide can't read the guild sharing status, the banner says what happened and what to do, and skips what it affects: "Couldn't read the guild sharing status. Try again later, or reopen Kitguide." The panel is a status line, so the missing part is obvious from the place it appears. Raw text stays behind Details. Other errors keep all three parts.
+
 - "Couldn't reach GitHub. Updates for 3 addons weren't checked. Try again, or check your connection."
 - Never blame the player. Never show raw exception text in the sentence; put codes and details behind a "Details" disclosure.
 - Name the exact thing: addon name and version, character, file name.
